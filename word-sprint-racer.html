@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Word Sprint Racer</title>
+<style>
+    *{margin:0;padding:0;box-sizing:border-box}
+    body{font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);min-height:100vh;padding:20px}
+    .game-container{max-width:1200px;margin:0 auto;background:rgba(255,255,255,.95);border-radius:20px;padding:30px;box-shadow:0 20px 60px rgba(0,0,0,.3)}
+    .header{display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;flex-wrap:wrap;gap:15px}
+    .stats{display:flex;gap:20px;flex-wrap:wrap}
+    .stat-box{background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);color:#fff;padding:10px 20px;border-radius:10px;font-weight:bold}
+
+    .race-track{background:#2a2a2a;border-radius:15px;padding:20px;margin-bottom:20px;position:relative;overflow:hidden}
+    .lane{height:50px;background:#444;margin:10px 0;border-radius:5px;position:relative;border:2px solid #666}
+    .lane.player{background:linear-gradient(90deg,#444 0%,#555 100%);border-color:#ffd700}
+    .finish-line{position:absolute;right:40px;top:0;bottom:0;width:4px;background:repeating-linear-gradient(180deg,#fff,#fff 10px,#000 10px,#000 20px)}
+
+    .car{position:absolute;top:50%;transform:translateY(-50%) scaleX(-1);font-size:30px;transition:left .2s ease}
+    /* name tag floats above the car and moves with it */
+    .car-label{position:absolute;top:50%;transform:translate(-50%,-140%);left:0;color:#fff;font-size:12px;font-weight:bold;z-index:10;pointer-events:none;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+
+    .progress-bar{position:absolute;bottom:5px;left:50px;right:50px;height:4px;background:rgba(255,255,255,.2);border-radius:2px}
+    .progress-fill{height:100%;background:linear-gradient(90deg,#48bb78 0%,#ffd700 100%);border-radius:2px;transition:width .2s ease}
+
+    .speed-gauge{background:linear-gradient(135deg,#2d3748 0%,#4a5568 100%);border-radius:15px;padding:20px;margin-bottom:20px;color:#fff;display:flex;justify-content:space-around;align-items:center;flex-wrap:wrap;gap:20px}
+    .gauge-item{text-align:center}
+    .gauge-value{font-size:36px;font-weight:bold;color:#ffd700}
+    .gauge-label{font-size:14px;opacity:.9;margin-top:5px}
+    .boost-active{animation:boost-pulse .5s infinite}
+    @keyframes boost-pulse{0%{color:#ffd700}50%{color:#ff6b6b}100%{color:#ffd700}}
+
+    .controls{display:flex;gap:20px;margin-bottom:20px;flex-wrap:wrap}
+    button{padding:12px 24px;font-size:16px;font-weight:bold;border:none;border-radius:10px;cursor:pointer;transition:transform .1s,box-shadow .1s}
+    button:hover{transform:translateY(-2px);box-shadow:0 5px 15px rgba(0,0,0,.2)}
+    button:active{transform:translateY(0)}
+    .btn-primary{background:linear-gradient(135deg,#667eea 0%,#764ba2 100%);color:#fff}
+    .btn-secondary{background:#4a5568;color:#fff}
+    .btn-success{background:#48bb78;color:#fff}
+    .btn-warning{background:#ed8936;color:#fff}
+    .btn-danger{background:#f56565;color:#fff}
+
+    .writing-area{margin-bottom:20px}
+    textarea{width:100%;min-height:200px;padding:15px;font-size:16px;border:2px solid #ddd;border-radius:10px;resize:vertical;font-family:inherit}
+    textarea:focus{outline:none;border-color:#667eea}
+    .textarea-boosted{border-color:#ffd700!important;box-shadow:0 0 20px rgba(255,215,0,.5)}
+
+    .shop{background:#f7fafc;border-radius:15px;padding:20px;margin-bottom:20px}
+    .shop h3{margin-bottom:15px;color:#2d3748}
+    .upgrade-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:15px}
+    .upgrade-item{background:#fff;border:2px solid #e2e8f0;border-radius:10px;padding:15px;text-align:center}
+    .upgrade-item h4{color:#4a5568;margin-bottom:5px}
+    .upgrade-item p{color:#718096;font-size:14px;margin-bottom:10px}
+    .price{font-weight:bold;color:#667eea;margin-bottom:10px}
+    .upgrade-item button{width:100%;padding:8px;font-size:14px}
+    .upgrade-item button:disabled{opacity:.5;cursor:not-allowed}
+
+    .race-status{text-align:center;font-size:24px;font-weight:bold;margin-bottom:20px;color:#2d3748}
+    .countdown{font-size:48px;color:#ed8936;animation:pulse 1s infinite}
+    @keyframes pulse{0%{transform:scale(1)}50%{transform:scale(1.1)}100%{transform:scale(1)}}
+
+    .results-modal{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.8);display:flex;justify-content:center;align-items:center;z-index:1000}
+    .results-content{background:#fff;border-radius:20px;padding:30px;max-width:600px;width:90%;text-align:center;max-height:80vh;overflow-y:auto}
+    .results-content h2{margin-bottom:20px;color:#2d3748}
+    .placement{font-size:72px;font-weight:bold;margin-bottom:20px}
+    .placement.gold{color:#ffd700}.placement.silver{color:#c0c0c0}.placement.bronze{color:#cd7f32}.placement.other{color:#718096}
+
+    .leaderboard{background:#f7fafc;border-radius:10px;padding:15px;margin-bottom:20px;text-align:left}
+    .leaderboard h3{text-align:center;margin-bottom:15px;color:#2d3748}
+    .leaderboard-entry{display:flex;justify-content:space-between;align-items:center;padding:10px;margin:5px 0;background:#fff;border-radius:8px;border:2px solid #e2e8f0}
+    .leaderboard-entry.player{border-color:#667eea;background:linear-gradient(to right,rgba(102,126,234,.1),rgba(118,75,162,.1))}
+    .leaderboard-position{font-weight:bold;font-size:20px;width:40px}
+    .leaderboard-name{flex:1;padding:0 10px}
+    .leaderboard-time{font-weight:bold;color:#4a5568}
+    .leaderboard-reward{color:#667eea;font-weight:bold}
+
+    .rewards{background:#f7fafc;border-radius:10px;padding:15px;margin-bottom:20px}
+
+    .pause-indicator{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(255,255,255,.97);padding:20px 40px;border-radius:15px;font-size:22px;font-weight:bold;color:#4a5568;z-index:100;text-align:center}
+    .pause-eta{font-size:16px;margin-top:8px;color:#ed8936}
+    .pause-bar{height:6px;background:#e2e8f0;border-radius:3px;margin-top:10px;overflow:hidden}
+    .pause-fill{height:100%;width:0;background:#ed8936}
+
+    .save-load{display:flex;gap:10px;margin-bottom:20px}
+    .all-text{background:#f7fafc;border-radius:15px;padding:20px;margin-top:20px}
+    .all-text h3{margin-bottom:10px;color:#2d3748;display:flex;justify-content:space-between;align-items:center}
+    .all-text-content{background:#fff;border:1px solid #e2e8f0;border-radius:10px;padding:15px;max-height:300px;overflow-y:auto;white-space:pre-wrap;word-wrap:break-word}
+    .hotkey-hint{display:inline-block;background:rgba(0,0,0,.1);padding:2px 6px;border-radius:4px;font-size:12px;margin-left:5px}
+</style>
+</head>
+<body>
+<div class="game-container">
+    <div class="header">
+        <h1>🏁 Word Sprint Racer</h1>
+        <div class="stats">
+            <div class="stat-box">💰 $<span id="money">0</span></div>
+            <div class="stat-box">🏆 Bracket: <span id="bracket">1</span></div>
+            <div class="stat-box">📝 Total Words: <span id="totalWords">0</span></div>
+            <div class="stat-box">⚡ Best WPM: <span id="bestWPM">0</span></div>
+        </div>
+    </div>
+
+    <div class="save-load">
+        <button class="btn-secondary" onclick="saveGame()">💾 Save Game</button>
+        <button class="btn-secondary" onclick="loadGame()">📂 Load Game</button>
+        <button class="btn-warning" onclick="exportText()">📄 Export All Text</button>
+    </div>
+
+    <div class="race-status" id="raceStatus">Ready to Race!</div>
+
+    <div class="speed-gauge" id="speedGauge">
+        <div class="gauge-item">
+            <div class="gauge-value" id="gaugeWPM">0</div>
+            <div class="gauge-label">WPM</div>
+        </div>
+        <div class="gauge-item">
+            <div class="gauge-value" id="gaugeSpeed">0</div>
+            <div class="gauge-label">km/h</div>
+        </div>
+        <div class="gauge-item">
+            <div class="gauge-value" id="gaugeProgress">0%</div>
+            <div class="gauge-label">Progress</div>
+        </div>
+        <div class="gauge-item">
+            <div class="gauge-value" id="gaugeTime">0:00</div>
+            <div class="gauge-label">Race Time</div>
+        </div>
+        <div class="gauge-item" id="boostIndicator" style="display:none;">
+            <div class="gauge-value boost-active" id="boostText">BOOST!</div>
+            <div class="gauge-label">2x while active</div>
+        </div>
+    </div>
+
+    <div class="race-track" id="raceTrack">
+        <div class="finish-line"></div>
+        <div id="pauseIndicator" class="pause-indicator" style="display:none;">
+            ⏸️ PAUSED
+            <div class="pause-eta" id="pauseEta">Resumes in 30s</div>
+            <div class="pause-bar"><div class="pause-fill" id="pauseFill"></div></div>
+        </div>
+
+        <div class="lane player">
+            <span class="car-label" id="playerLabel">YOU</span>
+            <span class="car" id="playerCar" style="left:0%">🏎️</span>
+            <div class="progress-bar"><div class="progress-fill" id="playerProgress" style="width:0%"></div></div>
+        </div>
+        <div class="lane">
+            <span class="car-label" id="cpu1Label">CPU 1</span>
+            <span class="car" id="cpu1" style="left:0%">🚗</span>
+        </div>
+        <div class="lane">
+            <span class="car-label" id="cpu2Label">CPU 2</span>
+            <span class="car" id="cpu2" style="left:0%">🚙</span>
+        </div>
+        <div class="lane">
+            <span class="car-label" id="cpu3Label">CPU 3</span>
+            <span class="car" id="cpu3" style="left:0%">🚕</span>
+        </div>
+    </div>
+
+    <div class="controls">
+        <button class="btn-primary" onclick="startRace()" id="startBtn">🏁 Start Race</button>
+        <button class="btn-danger" onclick="forfeitRace()" id="forfeitBtn" disabled>🏳️ Forfeit Race</button>
+        <button class="btn-secondary" onclick="pauseRace()" id="pauseBtn" disabled>⏸️ Pause <span class="hotkey-hint">P</span> (0)</button>
+        <button class="btn-warning" onclick="useBoost()" id="boostBtn" disabled>⚡ Boost <span class="hotkey-hint">B</span> (0)</button>
+        <button class="btn-success" onclick="openShop()" id="shopBtn">🛒 Shop & Upgrades</button>
+    </div>
+
+    <div class="writing-area">
+        <textarea id="textInput" placeholder="Start typing when the race begins! Your words move your car forward. Every word counts!" disabled></textarea>
+        <div style="margin-top:10px;color:#718096;">
+            Current Sprint: <span id="currentWords">0</span> words |
+            Target: <span id="targetWords">50</span> words to finish
+        </div>
+    </div>
+
+    <div class="shop" id="shop" style="display:none;">
+        <h3>🛒 Upgrade Shop</h3>
+        <div class="upgrade-grid">
+            <div class="upgrade-item">
+                <h4>⚡ Speed Boost</h4>
+                <p>+10% base speed</p>
+                <div class="price">💰 $<span id="speedPrice">50</span></div>
+                <button class="btn-primary" onclick="buyUpgrade('speed')">Buy (Level <span id="speedLevel">0</span>)</button>
+            </div>
+            <div class="upgrade-item">
+                <h4>⏸️ Pause Token</h4>
+                <p>+1 pause (30s think time)</p>
+                <div class="price">💰 $<span id="pausePrice">30</span></div>
+                <button class="btn-primary" onclick="buyUpgrade('pause')">Buy (<span id="pauseCount">0</span> owned)</button>
+            </div>
+            <div class="upgrade-item">
+                <h4>⚡ Boost Token</h4>
+                <p>8s of 2x speed!</p>
+                <div class="price">💰 $<span id="boostPrice">40</span></div>
+                <button class="btn-primary" onclick="buyUpgrade('boost')">Buy (<span id="boostCount">0</span> owned)</button>
+            </div>
+        </div>
+        <button class="btn-secondary" onclick="closeShop()" style="margin-top:20px;">Close Shop</button>
+    </div>
+
+    <div class="all-text">
+        <h3>
+            📚 All Your Written Text
+            <button class="btn-secondary" onclick="copyAllText()" style="padding:8px 16px;font-size:14px;">📋 Copy to Clipboard</button>
+        </h3>
+        <div class="all-text-content" id="allText">No text written yet. Start racing to add content!</div>
+    </div>
+</div>
+
+<div class="results-modal" id="resultsModal" style="display:none;">
+    <div class="results-content">
+        <h2>🏁 Race Complete!</h2>
+        <div class="placement" id="placement">1st</div>
+
+        <div class="leaderboard">
+            <h3>🏆 Race Results</h3>
+            <div id="leaderboardContent"></div>
+        </div>
+
+        <div class="rewards" id="rewards">
+            <div>Words Written: <strong id="raceWords">0</strong></div>
+            <div>Money Earned: <strong>$<span id="moneyEarned">0</span></strong></div>
+            <div id="wpmRecord"></div>
+            <div id="bracketChange"></div>
+        </div>
+        <button class="btn-primary" onclick="closeResults()">Continue</button>
+    </div>
+</div>
+
+<script>
+/* ---------- Core state ---------- */
+let gameState = {
+    money: 0,
+    bracket: 1,
+    totalWords: 0,
+    bestWPM: 0,
+    allText: [],
+    upgrades: { speed: 0, pause: 0, boost: 0 },
+    upgradePrices: { speed: 50, pause: 30, boost: 40 },
+    currentRace: {
+        active: false,
+        paused: false,
+        startTime: null,
+        elapsedTime: 0,           // ticks of 100ms
+        startWords: 0,
+        currentWords: 0,
+        prevWords: 0,             // for incremental progress calc
+        playerProgress: 0,        // 0..100
+        cpuProgress: [0,0,0],
+        cpuSpeeds: [],
+        cpuFinishTimes: [null,null,null],
+        playerFinishTime: null,
+        boosted: false,
+        boostEndTime: null,
+        cpuNames: ["CPU 1","CPU 2","CPU 3"],
+        pauseEndTime: null
+    }
+};
+
+let raceInterval;
+let pauseCountdownInterval;
+let pausesUsed = 0;
+let boostsUsed = 0;
+
+/* track if user has typed since last Export */
+let exportDirty = false;
+
+/* Map CPU index -> element IDs */
+const cpuIdxToLabel = ['cpu1Label','cpu2Label','cpu3Label'];
+const cpuIdxToEl    = ['cpu1','cpu2','cpu3'];
+
+/* ---------- Helpers ---------- */
+
+// Distance target grows with bracket (longer races higher up)
+function getWordsToFinish() {
+    return 50 + (gameState.bracket - 1) * 15;
+}
+
+function setCarAndLabelPosition(carId, labelId, progressPercent) {
+    const carEl = document.getElementById(carId);
+    const labelEl = document.getElementById(labelId);
+    const clamped = Math.max(0, Math.min(100, progressPercent));
+    carEl.style.left = clamped + '%';
+    labelEl.style.left = clamped + '%';
+}
+
+function randomCpuNames() {
+    const pool = ["Ava","Ben","Chloe","Dylan","Eli","Freya","Gabe","Hazel","Ivy","Jude","Kara","Liam","Maya","Noah","Owen","Poppy","Quinn","Rory","Sage","Theo","Uma","Vince","Will","Xena","Yasmin","Zara"];
+    const picks = new Set();
+    while (picks.size < 3) picks.add(pool[Math.floor(Math.random()*pool.length)]);
+    return Array.from(picks);
+}
+
+/* set new CPU names and update labels */
+function setRandomCpuNames() {
+    const names = randomCpuNames();
+    gameState.currentRace.cpuNames = names;
+    document.getElementById('cpu1Label').textContent = names[0];
+    document.getElementById('cpu2Label').textContent = names[1];
+    document.getElementById('cpu3Label').textContent = names[2];
+    // reset label positions to current car positions
+    setCarAndLabelPosition('cpu1','cpu1Label',0);
+    setCarAndLabelPosition('cpu2','cpu2Label',0);
+    setCarAndLabelPosition('cpu3','cpu3Label',0);
+}
+
+/* ---------- CPU pacing ---------- */
+function calculateCPUSpeeds() {
+    const bracket = gameState.bracket;
+    let base = 0.42 + (bracket - 1) * 0.06; // words per second
+    if (bracket === 1) base -= 0.04;        // slowest bracket
+    const variance = 0.12;
+
+    gameState.currentRace.cpuSpeeds = [
+        base + (Math.random()*variance - variance/2),
+        base + (Math.random()*variance - variance/2),
+        base + (Math.random()*variance - variance/2)
+    ];
+}
+
+/* ---------- Race flow ---------- */
+function startRace() {
+    if (gameState.currentRace.active) return;
+
+    const textInput = document.getElementById('textInput');
+    textInput.disabled = false;
+    textInput.focus();
+
+    // Reset race state
+    const cr = gameState.currentRace;
+    cr.active = true;
+    cr.paused = false;
+    cr.startTime = Date.now();
+    cr.elapsedTime = 0;
+    cr.startWords = countWords(textInput.value);
+    cr.currentWords = 0;
+    cr.prevWords = 0;
+    cr.playerProgress = 0;
+    cr.cpuProgress = [0,0,0];
+    cr.cpuFinishTimes = [null,null,null];
+    cr.playerFinishTime = null;
+    cr.boosted = false;
+    cr.boostEndTime = null;
+    cr.pauseEndTime = null;
+    pausesUsed = 0;
+    boostsUsed = 0;
+
+    // names now randomised onload and after each race, not here
+
+    // update target for this bracket
+    document.getElementById('targetWords').textContent = getWordsToFinish();
+
+    calculateCPUSpeeds();
+
+    document.getElementById('startBtn').disabled = true;
+    document.getElementById('forfeitBtn').disabled = false;
+    document.getElementById('pauseBtn').disabled = false;
+    document.getElementById('boostBtn').disabled = false;
+    document.getElementById('shopBtn').disabled = true;
+    updatePauseButton();
+    updateBoostButton();
+
+    // 3-2-1 countdown
+    let countdown = 3;
+    const statusEl = document.getElementById('raceStatus');
+    statusEl.innerHTML = `<div class="countdown">${countdown}</div>`;
+    const countdownInterval = setInterval(() => {
+        countdown--;
+        if (countdown > 0) {
+            statusEl.innerHTML = `<div class="countdown">${countdown}</div>`;
+        } else {
+            clearInterval(countdownInterval);
+            statusEl.textContent = 'GO! Type as fast as you can!';
+            startRaceTimer();
+        }
+    }, 1000);
+}
+
+function startRaceTimer() {
+    raceInterval = setInterval(() => {
+        const cr = gameState.currentRace;
+        if (!cr.paused) {
+            cr.elapsedTime++;
+
+            // Expire boost
+            if (cr.boosted && Date.now() >= cr.boostEndTime) {
+                cr.boosted = false;
+                document.getElementById('boostIndicator').style.display = 'none';
+                document.getElementById('textInput').classList.remove('textarea-boosted');
+            }
+
+            updateRaceDisplay();
+            updateCPUPositions();
+        }
+
+        // Update boost countdown UI if active
+        if (gameState.currentRace.boosted) {
+            const ms = Math.max(0, gameState.currentRace.boostEndTime - Date.now());
+            document.getElementById('boostText').textContent = `BOOST ${(ms/1000).toFixed(1)}s`;
+        }
+    }, 100);
+}
+
+function updateCPUPositions() {
+    const cr = gameState.currentRace;
+    const elapsedSeconds = cr.elapsedTime / 10;
+    const wordsToFinish = getWordsToFinish();
+
+    for (let i = 0; i < 3; i++) {
+        if (cr.cpuFinishTimes[i] !== null) continue;
+
+        const speed = cr.cpuSpeeds[i];
+        const randomVariation = 1 + (Math.random() * 0.05 - 0.025);
+        const wps = Math.max(0.1, speed * randomVariation);
+        const progress = Math.min(100, (wps * elapsedSeconds / wordsToFinish) * 100);
+        cr.cpuProgress[i] = progress;
+
+        setCarAndLabelPosition(cpuIdxToEl[i], cpuIdxToLabel[i], progress);
+
+        if (progress >= 100) {
+            cr.cpuFinishTimes[i] = elapsedSeconds;
+        }
+    }
+}
+
+/* ---------- Forfeit ---------- */
+function forfeitRace() {
+    if (!gameState.currentRace.active) return;
+
+    clearInterval(raceInterval);
+    clearInterval(pauseCountdownInterval);
+    gameState.currentRace.active = false;
+
+    const textInput = document.getElementById('textInput');
+    textInput.disabled = true;
+
+    document.getElementById('startBtn').disabled = false;
+    document.getElementById('forfeitBtn').disabled = true;
+    document.getElementById('pauseBtn').disabled = true;
+    document.getElementById('boostBtn').disabled = true;
+    document.getElementById('shopBtn').disabled = false;
+
+    // Save any new text chunk
+    const newWords = countWords(textInput.value) - gameState.currentRace.startWords;
+    if (newWords > 0) {
+        gameState.totalWords += newWords;
+        const newText = textInput.value.substring(textInput.value.length - (newWords * 6));
+        if (newText.trim()) {
+            gameState.allText.push({ timestamp: new Date().toISOString(), text: newText });
+            exportDirty = true; // new unexported text
+            updateAllTextDisplay();
+        }
+    }
+
+    document.getElementById('raceStatus').textContent = 'Race Forfeited - Ready for next race!';
+    resetRaceDisplay();
+    updateStats();
+    saveToLocalStorage();
+}
+
+/* ---------- Pause with countdown ---------- */
+function pauseRace() {
+    const cr = gameState.currentRace;
+    if (!cr.active || cr.paused || pausesUsed >= gameState.upgrades.pause) return;
+
+    pausesUsed++;
+    cr.paused = true;
+    const PAUSE_MS = 30000;
+    cr.pauseEndTime = Date.now() + PAUSE_MS;
+
+    document.getElementById('pauseIndicator').style.display = 'block';
+    document.getElementById('textInput').disabled = true;
+    document.getElementById('raceStatus').textContent = 'PAUSED - Think & Research Time!';
+
+    // Live countdown UI
+    const fillEl = document.getElementById('pauseFill');
+    const etaEl = document.getElementById('pauseEta');
+    fillEl.style.width = '0%';
+    clearInterval(pauseCountdownInterval);
+    pauseCountdownInterval = setInterval(() => {
+        const remaining = Math.max(0, cr.pauseEndTime - Date.now());
+        const pct = 100 - (remaining / PAUSE_MS) * 100;
+        fillEl.style.width = pct + '%';
+        etaEl.textContent = `Resumes in ${(remaining/1000).toFixed(1)}s`;
+
+        if (remaining <= 0) {
+            clearInterval(pauseCountdownInterval);
+            cr.paused = false;
+            document.getElementById('pauseIndicator').style.display = 'none';
+            const ti = document.getElementById('textInput');
+            ti.disabled = false;
+            ti.focus();
+            document.getElementById('raceStatus').textContent = 'Racing! Keep typing!';
+            updatePauseButton();
+        }
+    }, 100);
+
+    updatePauseButton();
+}
+
+/* ---------- Boost: 2x only for words typed during boost ---------- */
+function useBoost() {
+    const cr = gameState.currentRace;
+    if (!cr.active || cr.boosted || boostsUsed >= gameState.upgrades.boost) return;
+    boostsUsed++;
+    cr.boosted = true;
+    cr.boostEndTime = Date.now() + 8000;
+
+    document.getElementById('boostIndicator').style.display = 'block';
+    document.getElementById('textInput').classList.add('textarea-boosted');
+    updateBoostButton();
+}
+
+/* ---------- UI controls ---------- */
+function updatePauseButton() {
+    const pauseBtn = document.getElementById('pauseBtn');
+    const remaining = gameState.upgrades.pause - pausesUsed;
+    pauseBtn.innerHTML = `⏸️ Pause <span class="hotkey-hint">P</span> (${remaining})`;
+    pauseBtn.disabled = remaining <= 0 || !gameState.currentRace.active || gameState.currentRace.paused;
+}
+
+function updateBoostButton() {
+    const boostBtn = document.getElementById('boostBtn');
+    const remaining = gameState.upgrades.boost - boostsUsed;
+    boostBtn.innerHTML = `⚡ Boost <span class="hotkey-hint">B</span> (${remaining})`;
+    boostBtn.disabled = remaining <= 0 || !gameState.currentRace.active || gameState.currentRace.boosted;
+}
+
+/* ---------- Text + progress ---------- */
+function countWords(text) {
+    return text.trim() ? text.trim().split(/\s+/).length : 0;
+}
+
+function updateRaceDisplay() {
+    const cr = gameState.currentRace;
+    if (!cr.paused && cr.active) {
+        document.getElementById('raceStatus').textContent = 'Racing! Keep typing!';
+    }
+
+    const textInput = document.getElementById('textInput');
+    const typedWords = Math.max(0, countWords(textInput.value) - cr.startWords);
+    cr.currentWords = typedWords;
+
+    // Incremental progress so boost applies only to new words during boost
+    const deltaWords = Math.max(0, typedWords - cr.prevWords); // ignore deletes
+    if (deltaWords > 0) {
+        const speedBonus = 1 + (gameState.upgrades.speed * 0.1);
+        const multiplier = cr.boosted ? 2 : 1;
+        const wordsToFinish = getWordsToFinish();
+        const wordToPercent = 100 / wordsToFinish;
+        cr.playerProgress = Math.min(100, cr.playerProgress + deltaWords * wordToPercent * speedBonus * multiplier);
+        cr.prevWords = typedWords;
+    }
+
+    setCarAndLabelPosition('playerCar','playerLabel', cr.playerProgress);
+    document.getElementById('playerProgress').style.width = `${cr.playerProgress}%`;
+
+    // Gauges
+    const elapsedSeconds = cr.elapsedTime / 10;
+    const wpm = elapsedSeconds > 0 ? Math.round((typedWords / elapsedSeconds) * 60) : 0;
+    const virtualSpeed = Math.round(wpm * 2);
+
+    document.getElementById('gaugeWPM').textContent = wpm;
+    document.getElementById('gaugeSpeed').textContent = virtualSpeed;
+    document.getElementById('gaugeProgress').textContent = Math.round(cr.playerProgress) + '%';
+
+    const minutes = Math.floor(elapsedSeconds / 60);
+    const seconds = Math.floor(elapsedSeconds % 60);
+    document.getElementById('gaugeTime').textContent = `${minutes}:${seconds.toString().padStart(2,'0')}`;
+
+    document.getElementById('currentWords').textContent = typedWords;
+
+    // Finish check by progress reaching 100
+    if (cr.playerFinishTime === null && cr.playerProgress >= 100) {
+        cr.playerFinishTime = elapsedSeconds;
+        endRace();
+    }
+}
+
+/* ---------- End and results ---------- */
+function endRace() {
+    clearInterval(raceInterval);
+    clearInterval(pauseCountdownInterval);
+
+    const cr = gameState.currentRace;
+    cr.active = false;
+
+    document.getElementById('textInput').disabled = true;
+    document.getElementById('startBtn').disabled = false;
+    document.getElementById('forfeitBtn').disabled = true;
+    document.getElementById('pauseBtn').disabled = true;
+    document.getElementById('boostBtn').disabled = true;
+    document.getElementById('shopBtn').disabled = false;
+    document.getElementById('boostIndicator').style.display = 'none';
+    document.getElementById('textInput').classList.remove('textarea-boosted');
+
+    // Save latest text chunk
+    const textInput = document.getElementById('textInput');
+    const newText = textInput.value.substring(textInput.value.length - (cr.currentWords * 6));
+    if (newText.trim()) {
+        gameState.allText.push({ timestamp: new Date().toISOString(), text: newText });
+        exportDirty = true; // new unexported text
+        updateAllTextDisplay();
+    }
+
+    // WPM and record
+    const elapsedSeconds = cr.playerFinishTime;
+    const finalWPM = Math.max(0, Math.round((cr.currentWords / elapsedSeconds) * 60));
+    const prevBest = gameState.bestWPM || 0;
+    const beatRecord = finalWPM > prevBest;
+    if (beatRecord) gameState.bestWPM = finalWPM;
+
+    // Placement uses actual or estimated CPU finish times
+    // If a CPU hasn't finished, estimate using linear pace: t_est = t_so_far / progress_fraction
+    const estTimes = [];
+    for (let i = 0; i < 3; i++) {
+        if (gameState.currentRace.cpuFinishTimes[i] !== null) {
+            estTimes[i] = gameState.currentRace.cpuFinishTimes[i];
+        } else {
+            const f = Math.max(0, gameState.currentRace.cpuProgress[i]) / 100; // 0..1
+            if (f > 0.01) estTimes[i] = elapsedSeconds / f;
+            else estTimes[i] = null; // effectively DNF if they made no progress
+        }
+    }
+
+    let placement = 1;
+    for (let i = 0; i < 3; i++) {
+        const t = estTimes[i];
+        if (t !== null && t < elapsedSeconds) placement++;
+    }
+
+    showResults(placement, finalWPM, beatRecord, prevBest, estTimes);
+}
+
+function showResults(placement, finalWPM, beatRecord, prevBest, cpuTimes) {
+    const modal = document.getElementById('resultsModal');
+    const placementEl = document.getElementById('placement');
+    const raceWordsEl = document.getElementById('raceWords');
+    const moneyEarnedEl = document.getElementById('moneyEarned');
+    const bracketChangeEl = document.getElementById('bracketChange');
+    const wpmRecordEl = document.getElementById('wpmRecord');
+
+    // Base rewards
+    const baseReward = [100,60,30,10][placement - 1] || 5;
+    const bracketBonus = gameState.bracket * 20;
+    const wordBonus = gameState.currentRace.currentWords;
+
+    // Record bonus when you beat best WPM
+    let recordBonus = 0;
+    if (beatRecord) {
+        recordBonus = 100 + Math.max(0, finalWPM - prevBest) * 2;
+    }
+
+    const totalEarned = Math.round(baseReward + bracketBonus + wordBonus + recordBonus);
+    gameState.money += totalEarned;
+    gameState.totalWords += gameState.currentRace.currentWords;
+
+    // Leaderboard build: always include all CPUs, using estimated times if needed
+    const lb = [];
+    lb.push({ name: 'YOU', time: gameState.currentRace.playerFinishTime, isPlayer: true, reward: totalEarned });
+
+    for (let i = 0; i < 3; i++) {
+        const real = gameState.currentRace.cpuFinishTimes[i];
+        const est = cpuTimes[i];
+        const t = (real !== null) ? real : est; // may be null if literally 0 progress
+        lb.push({
+            name: gameState.currentRace.cpuNames[i],
+            time: t,
+            isPlayer: false,
+            estimated: (real === null && est !== null),
+            reward: 0
+        });
+    }
+
+    lb.sort((a,b) => {
+        if (a.time === null) return 1;
+        if (b.time === null) return -1;
+        return a.time - b.time;
+    });
+
+    const cpuRewards = [80,50,25,10];
+    let cpuPos = 0;
+    lb.forEach(e => {
+        if (!e.isPlayer && e.time !== null) {
+            e.reward = cpuRewards[cpuPos] || 5;
+            cpuPos++;
+        }
+    });
+
+    const leaderboardHTML = lb.map((entry, idx) => {
+        const position = idx + 1;
+        const timeStr = entry.time === null
+            ? 'DNF'
+            : `${entry.estimated ? '≈' : ''}${entry.time.toFixed(1)}s`;
+        const medal = ['🥇','🥈','🥉',''][idx] || '';
+        return `
+            <div class="leaderboard-entry ${entry.isPlayer ? 'player' : ''}">
+                <div class="leaderboard-position">${medal} ${position}</div>
+                <div class="leaderboard-name">${entry.name}</div>
+                <div class="leaderboard-time">${timeStr}</div>
+                <div class="leaderboard-reward">$${entry.reward}</div>
+            </div>
+        `;
+    }).join('');
+    document.getElementById('leaderboardContent').innerHTML = leaderboardHTML;
+
+    // Placement visual
+    const placementText = ['1st','2nd','3rd','4th'][placement - 1];
+    const placementClass = ['gold','silver','bronze','other'][placement - 1];
+    placementEl.textContent = placementText;
+    placementEl.className = `placement ${placementClass}`;
+
+    raceWordsEl.textContent = gameState.currentRace.currentWords;
+    moneyEarnedEl.textContent = totalEarned;
+
+    if (beatRecord) {
+        document.getElementById('wpmRecord').innerHTML = `<strong style="color:#ffd700;">🎉 NEW WPM RECORD: ${finalWPM}! +$${recordBonus} bonus</strong>`;
+    } else {
+        document.getElementById('wpmRecord').innerHTML = `WPM: ${finalWPM} (Best: ${gameState.bestWPM})`;
+    }
+
+    // Bracket changes
+    if (placement <= 3 && gameState.bracket < 10) {
+        gameState.bracket++;
+        bracketChangeEl.innerHTML = '<strong style="color:#48bb78;">⬆️ Promoted to Bracket ' + gameState.bracket + '!</strong>';
+    } else if (placement >= 3 && gameState.bracket > 1) {
+        gameState.bracket--;
+        bracketChangeEl.innerHTML = '<strong style="color:#ed8936;">⬇️ Relegated to Bracket ' + gameState.bracket + '</strong>';
+    } else {
+        bracketChangeEl.innerHTML = '<strong>Staying in Bracket ' + gameState.bracket + '</strong>';
+    }
+
+    updateStats();
+    modal.style.display = 'flex';
+    saveToLocalStorage();
+}
+
+function closeResults() {
+    document.getElementById('resultsModal').style.display = 'none';
+    document.getElementById('raceStatus').textContent = 'Ready for next race!';
+    resetRaceDisplay();
+    // prepare new opponents for the next race
+    setRandomCpuNames();
+}
+
+/* ---------- Reset visuals ---------- */
+function resetRaceDisplay() {
+    setCarAndLabelPosition('playerCar','playerLabel',0);
+    document.getElementById('playerProgress').style.width = '0%';
+    setCarAndLabelPosition('cpu1','cpu1Label',0);
+    setCarAndLabelPosition('cpu2','cpu2Label',0);
+    setCarAndLabelPosition('cpu3','cpu3Label',0);
+    document.getElementById('currentWords').textContent = '0';
+    document.getElementById('gaugeWPM').textContent = '0';
+    document.getElementById('gaugeSpeed').textContent = '0';
+    document.getElementById('gaugeProgress').textContent = '0%';
+    document.getElementById('gaugeTime').textContent = '0:00';
+}
+
+/* ---------- Shop ---------- */
+function openShop(){ document.getElementById('shop').style.display='block'; updateShopDisplay(); }
+function closeShop(){ document.getElementById('shop').style.display='none'; }
+
+function buyUpgrade(type) {
+    const price = gameState.upgradePrices[type];
+    if (gameState.money >= price) {
+        gameState.money -= price;
+        gameState.upgrades[type]++;
+        if (type === 'boost') gameState.upgradePrices[type] *= 2;
+        else gameState.upgradePrices[type] = Math.round(price * 1.5);
+        updateStats();
+        updateShopDisplay();
+        saveToLocalStorage();
+    }
+}
+
+function updateShopDisplay() {
+    document.getElementById('speedLevel').textContent = gameState.upgrades.speed;
+    document.getElementById('speedPrice').textContent = gameState.upgradePrices.speed;
+    document.getElementById('pauseCount').textContent = gameState.upgrades.pause;
+    document.getElementById('pausePrice').textContent = gameState.upgradePrices.pause;
+    document.getElementById('boostCount').textContent = gameState.upgrades.boost;
+    document.getElementById('boostPrice').textContent = gameState.upgradePrices.boost;
+}
+
+/* ---------- Stats and text ---------- */
+function updateStats() {
+    document.getElementById('money').textContent = gameState.money;
+    document.getElementById('bracket').textContent = gameState.bracket;
+    document.getElementById('totalWords').textContent = gameState.totalWords;
+    document.getElementById('bestWPM').textContent = gameState.bestWPM;
+    document.getElementById('targetWords').textContent = getWordsToFinish();
+}
+
+function updateAllTextDisplay() {
+    const allTextEl = document.getElementById('allText');
+    if (gameState.allText.length === 0) {
+        allTextEl.textContent = 'No text written yet. Start racing to add content!';
+    } else {
+        allTextEl.textContent = gameState.allText.map(e => e.text).join('\n\n');
+    }
+}
+
+function copyAllText() {
+    const allText = gameState.allText.map(e => e.text).join('\n\n');
+    const currentText = document.getElementById('textInput').value;
+    const fullText = allText + (allText && currentText ? '\n\n--- Current Session ---\n\n' : '') + currentText;
+    navigator.clipboard.writeText(fullText).then(() => {
+        const btn = event.target;
+        const original = btn.innerHTML;
+        btn.innerHTML = '✅ Copied!';
+        setTimeout(()=>btn.innerHTML = original, 2000);
+    });
+}
+
+/* ---------- Persistence ---------- */
+function saveToLocalStorage() {
+    const textInput = document.getElementById('textInput');
+    const saveData = { ...gameState, currentText: textInput.value, currentRace: { ...gameState.currentRace, active:false, paused:false } };
+    localStorage.setItem('wordSprintRacer', JSON.stringify(saveData));
+}
+function saveGame(){ saveToLocalStorage(); alert('Game saved successfully! Your progress and all text have been saved.'); }
+function loadGame() {
+    const saved = localStorage.getItem('wordSprintRacer');
+    if (saved) {
+        const data = JSON.parse(saved);
+        gameState = {
+            money: data.money || 0,
+            bracket: data.bracket || 1,
+            totalWords: data.totalWords || 0,
+            bestWPM: data.bestWPM || 0,
+            allText: data.allText || [],
+            upgrades: data.upgrades || { speed: 0, pause: 0, boost: 0 },
+            upgradePrices: data.upgradePrices || { speed: 50, pause: 30, boost: 40 },
+            currentRace: gameState.currentRace
+        };
+        document.getElementById('textInput').value = data.currentText || '';
+        updateStats(); updateShopDisplay(); updateAllTextDisplay(); updatePauseButton(); updateBoostButton();
+        // after loading, prepare opponent names for the first race
+        setRandomCpuNames();
+        alert('Game loaded successfully!');
+    } else {
+        alert('No save data found.');
+    }
+}
+
+function exportText() {
+    const allText = gameState.allText.map(e => e.text).join('\n\n');
+    const currentText = document.getElementById('textInput').value;
+    const fullText = allText + '\n\n--- Current Session ---\n\n' + currentText;
+    const blob = new Blob([fullText], { type:'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = `word-sprint-export-${new Date().toISOString().split('T')[0]}.txt`;
+    a.click(); URL.revokeObjectURL(url);
+    exportDirty = false; // text has been exported
+}
+
+/* ---------- Close warning if unexported ---------- */
+window.addEventListener('beforeunload', function (e) {
+    if (exportDirty) {
+        e.preventDefault();
+        e.returnValue = 'You have unexported text. Are you sure you want to leave?';
+    }
+});
+
+/* ---------- Hotkeys ---------- */
+document.addEventListener('keydown', (e) => {
+    if (gameState.currentRace.active) {
+        if (e.key.toLowerCase()==='p' && e.ctrlKey) { e.preventDefault(); pauseRace(); }
+        else if (e.key.toLowerCase()==='b' && e.ctrlKey) { e.preventDefault(); useBoost(); }
+    }
+});
+
+/* ---------- Typing ---------- */
+document.getElementById('textInput').addEventListener('input', () => {
+    if (gameState.currentRace.active) {
+        updateRaceDisplay();
+        saveToLocalStorage();
+        exportDirty = true; // user has typed since last export
+    }
+});
+
+/* ---------- Init ---------- */
+updateStats();
+updateShopDisplay();
+updatePauseButton();
+updateBoostButton();
+/* show opponents before first race */
+setRandomCpuNames();
+</script>
+</body>
+</html>
